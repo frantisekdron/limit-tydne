@@ -1,6 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const remote='https://raw.githubusercontent.com/frantisekdron/limit-tydne/stav/stav.bin';
+const primary='https://api.github.com/repos/frantisekdron/limit-tydne/contents/stav.bin?ref=stav';
+const fallback='https://raw.githubusercontent.com/frantisekdron/limit-tydne/stav/stav.bin';
 const names={franta:'Franta',michal:'Michal',cloud:'Cloud',both:'Oba Macy',rest:'Bez rozpisu'};
 const DAY=86400, WEEK=7*DAY, PAGE=25;
 let data,active,secret='',order='value',sign=-1,offset=0,expanded=new Set(),busy=false,toastTimer;
@@ -201,21 +202,28 @@ async function refresh(which,manual=false){
   try{
     if(!/^[A-Za-z0-9_-]{43}$/.test(which))throw new Error('key');
     phase=2;
-    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
-    let packet;
-    try{
-      const stamp=manual?Date.now():Math.floor(clock()/120);
-      const r=await fetch(remote+'?v='+stamp,{credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:controller.signal});
-      if(!r.ok)throw new Error('fetch');
-      packet=await r.arrayBuffer();
-    }finally{clearTimeout(timer)}
+    const download=async(url,api)=>{
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),api?6500:8500);
+      try{
+        const r=await fetch(url,{headers:api?{Accept:'application/vnd.github.raw+json'}:{},credentials:'omit',
+          cache:'no-store',referrerPolicy:'no-referrer',signal:controller.signal});
+        if(!r.ok)throw new Error('fetch');
+        const b=await r.arrayBuffer();
+        if(new TextDecoder().decode(b.slice(0,5))!=='FDW01')throw new Error('format');
+        return b;
+      }finally{clearTimeout(timer)}
+    };
+    const stamp=Date.now();
+    let packet,backup=false;
+    try{packet=await download(primary+'&t='+stamp,true)}
+    catch{backup=true;packet=await download(fallback+'?t='+stamp,false)}
     phase=3;
     const d=await decrypt(packet,which);
     phase=4;
     if(!data||d.weeks[0].at>=data.weeks[0].at)loadWeeks(d);
     secret=which;$('password').value='';
     if(location.hash!=='#'+secret)history.replaceState(null,'','#'+secret);
-    if(manual)toast('Načten poslední uložený stav.');
+    if(manual)toast(backup?'Záložní kopie může mít několik minut zpoždění.':'Načten poslední uložený stav.');
   }catch(e){
     if(data){toast('Aktualizace se nezdařila. Zůstává poslední načtený stav.');return}
     const net=phase===2;
