@@ -88,7 +88,7 @@ function sources(w){
     if(k==='rest')b.onclick=explain;
     else if(k==='michal'&&!w.michal)b.onclick=()=>modal('Michalův Mac',[
       'Za toto období zatím nepřišel samostatný výpis z Michalova Macu. Jeho čerpání ze stejného účtu je už zahrnuté v celkovém limitu.',
-      'Pro rozpis relací stačí na Michalově Macu jednou spustit soubor „Pripojit-Michala.command“. Po připojení se načtou i dostupné záznamy z aktuálního týdne.'
+      'Po stažení aktualizace se při dalším spuštění relace v Claudu na Michalově Macu zobrazí nabídka připojení. Stačí zvolit „Zapnout“. Pak se doplní i dostupné relace ze společného účtu od začátku týdne.'
     ]);
     else b.onclick=()=>{$('filter').value=$('filter').value===k?'all':k;$('search').value='';offset=0;renderRows()};
     root.append(b);
